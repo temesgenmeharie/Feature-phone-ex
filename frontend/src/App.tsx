@@ -109,7 +109,7 @@ export default function App() {
       <main className="flex-1 p-6 overflow-y-auto">
         {page === "dashboard" && <DashboardPage />}
         {page === "devices" && <DeviceConnectionPage onNavigateResults={() => setPage("results")} />}
-        {page === "cases" && <NewExaminationPage />}
+        {page === "cases" && <NewExaminationPage onNavigate={(p) => setPage(p)} />}
         {page === "acquisition" && <AcquisitionPage />}
         {page === "results" && <ResultsPage />}
         {page === "reports" && <ReportsPage />}

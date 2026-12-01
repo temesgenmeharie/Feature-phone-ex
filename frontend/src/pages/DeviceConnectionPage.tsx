@@ -764,6 +764,27 @@ export function DeviceConnectionPage({ onNavigateResults }: Props) {
               </div>
             </div>
 
+            {/* Warning when U-Disk partition has 0 contacts/SMS/calls */}
+            {!isPreviewLoading &&
+              udiskPreview &&
+              udiskPreview.contacts_count === 0 &&
+              udiskPreview.sms_count === 0 &&
+              udiskPreview.calls_count === 0 && (
+                <div className="rounded-lg border border-amber-500/40 bg-amber-950/40 p-3 text-xs text-amber-200 space-y-1">
+                  <div className="font-semibold text-amber-300 flex items-center gap-1.5">
+                    <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+                    <span>0 Contacts, SMS, or Call Logs Stored on U-Disk Partition ({targetDriveLetter})</span>
+                  </div>
+                  <p className="text-amber-100/80 leading-relaxed">
+                    This phone&apos;s USB Mass Storage drive only exposes user media (Photos, Audio, Videos). Feature phones store live{" "}
+                    <strong>Contacts, SMS, and Call History</strong> in internal NVRAM rather than on the U-Disk FAT drive.
+                    To extract those records, unplug the USB cable, plug it back in, and select{" "}
+                    <strong>&ldquo;COM Port&rdquo; / &ldquo;Modem&rdquo; / &ldquo;PC Suite&rdquo;</strong> on the phone screen (not U-Disk), then bind the{" "}
+                    <strong>USB Serial Device</strong> driver if prompted.
+                  </p>
+                </div>
+              )}
+
             {/* Discovered Artifact Files Explorer */}
             {udiskPreview?.artifacts && udiskPreview.artifacts.length > 0 && (
               <div className="space-y-1.5 pt-2 border-t border-slate-800">
@@ -839,8 +860,8 @@ export function DeviceConnectionPage({ onNavigateResults }: Props) {
                     key={item.key}
                     onClick={() => toggleCategory(item.key)}
                     className={`flex items-start gap-2 rounded-lg border p-2.5 cursor-pointer transition ${selectedCategories[item.key]
-                        ? "border-emerald-600/70 bg-emerald-950/30 text-emerald-200"
-                        : "border-slate-800 bg-slate-950/50 text-slate-400 hover:border-slate-700"
+                      ? "border-emerald-600/70 bg-emerald-950/30 text-emerald-200"
+                      : "border-slate-800 bg-slate-950/50 text-slate-400 hover:border-slate-700"
                       }`}
                   >
                     <input
@@ -916,10 +937,12 @@ export function DeviceConnectionPage({ onNavigateResults }: Props) {
               </span>
               <ol className="list-decimal list-inside space-y-1 text-slate-300 text-[11px]">
                 <li>Press <strong>Win + X</strong> and open <strong>Device Manager</strong> (or run <code>devmgmt.msc</code>).</li>
-                <li>Under <strong>Other devices</strong>, right-click the warning item (<code>{diagnostics.driver_problem_devices?.[0]?.hardware_id || "USB\\VID_0E8D&PID_0003"}</code>).</li>
+                <li>Under <strong>Other devices</strong> (or <strong>Ports</strong>), right-click the item with ⚠️ (<code>{diagnostics.driver_problem_devices?.[0]?.hardware_id || "Communications Port (COM3)"}</code>).</li>
                 <li>Click <strong>Update driver &rarr; Browse my computer &rarr; Let me pick from a list</strong>.</li>
-                <li>Select <strong>Ports (COM & LPT)</strong> &rarr; Manufacturer: <strong>(Standard port types)</strong> &rarr; Model: <strong>USB Serial Device</strong>.</li>
-                <li>Click Next. Windows binds <code>usbser.sys</code> and assigns a COM port immediately.</li>
+                <li>If prompted for category, choose <strong>Ports (COM & LPT)</strong>.</li>
+                <li><strong>IMPORTANT:</strong> Uncheck the box <code>[ ] Show compatible hardware</code> at the top.</li>
+                <li>In <strong>Manufacturer</strong> (left list), scroll down to <strong>Microsoft</strong> (do NOT select Standard port types).</li>
+                <li>In <strong>Model</strong> (right list), scroll down to <strong>USB Serial Device</strong>. Click Next &rarr; Yes.</li>
               </ol>
             </div>
           </div>
@@ -1015,7 +1038,9 @@ export function DeviceConnectionPage({ onNavigateResults }: Props) {
                   ? "[USB PHONE]"
                   : p.is_simulated
                     ? "[SIMULATOR]"
-                    : "[SERIAL PORT]";
+                    : p.port_type === "serial_port"
+                      ? "[MOTHERBOARD PORT - NOT PHONE]"
+                      : "[SERIAL PORT]";
                 return (
                   <option key={p.port_name} value={p.port_name}>
                     {badge} {p.description}
@@ -1097,8 +1122,8 @@ export function DeviceConnectionPage({ onNavigateResults }: Props) {
                     : `Extract calls & messages from ${phoneDisplayName}`
               }
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${isDeviceActiveAndReady && !busy
-                  ? "bg-indigo-600 text-white hover:bg-indigo-500 shadow-lg shadow-indigo-900/40"
-                  : "bg-slate-800 text-slate-500 cursor-not-allowed opacity-50"
+                ? "bg-indigo-600 text-white hover:bg-indigo-500 shadow-lg shadow-indigo-900/40"
+                : "bg-slate-800 text-slate-500 cursor-not-allowed opacity-50"
                 }`}
             >
               <PhoneCall className="h-4 w-4" />
@@ -1119,10 +1144,10 @@ export function DeviceConnectionPage({ onNavigateResults }: Props) {
             <h3 className="font-semibold text-slate-200">2. Device Identification & Readiness</h3>
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${isDeviceActiveAndReady
-                  ? "bg-emerald-950 text-emerald-400 border border-emerald-800"
-                  : status?.connected
-                    ? "bg-amber-950 text-amber-400 border border-amber-800"
-                    : "bg-slate-800 text-slate-400"
+                ? "bg-emerald-950 text-emerald-400 border border-emerald-800"
+                : status?.connected
+                  ? "bg-amber-950 text-amber-400 border border-amber-800"
+                  : "bg-slate-800 text-slate-400"
                 }`}
             >
               {isDeviceActiveAndReady
@@ -1235,37 +1260,43 @@ export function DeviceConnectionPage({ onNavigateResults }: Props) {
                   <PhoneCall className="h-4 w-4" /> Call History Registers
                 </span>
                 <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                  AT+CPBS
+                  AT+CPBS / SIM EF_LND
                 </span>
               </div>
               <div className="space-y-1 text-xs font-mono">
                 <div className="flex justify-between py-0.5 border-b border-slate-800/50">
                   <span className="text-slate-400">Missed Calls (MC):</span>
-                  <span className="text-emerald-300 font-semibold">
+                  <span className={ident?.storage_stats?.calls?.MC || ident?.capabilities?.call_history?.status === "supported" ? "text-emerald-300 font-semibold" : "text-amber-400/80 font-medium"}>
                     {ident?.storage_stats?.calls?.MC
                       ? `${ident.storage_stats.calls.MC.used} / ${ident.storage_stats.calls.MC.total} used`
-                      : "Supported / Available"}
+                      : ident?.capabilities?.call_history?.status === "supported"
+                        ? "Supported (0 records)"
+                        : "Not Exposed by Modem"}
                   </span>
                 </div>
                 <div className="flex justify-between py-0.5 border-b border-slate-800/50">
                   <span className="text-slate-400">Received Calls (RC):</span>
-                  <span className="text-emerald-300 font-semibold">
+                  <span className={ident?.storage_stats?.calls?.RC || ident?.capabilities?.call_history?.status === "supported" ? "text-emerald-300 font-semibold" : "text-amber-400/80 font-medium"}>
                     {ident?.storage_stats?.calls?.RC
                       ? `${ident.storage_stats.calls.RC.used} / ${ident.storage_stats.calls.RC.total} used`
-                      : "Supported / Available"}
+                      : ident?.capabilities?.call_history?.status === "supported"
+                        ? "Supported (0 records)"
+                        : "Not Exposed by Modem"}
                   </span>
                 </div>
                 <div className="flex justify-between py-0.5">
                   <span className="text-slate-400">Dialed Calls (DC):</span>
-                  <span className="text-emerald-300 font-semibold">
+                  <span className={ident?.storage_stats?.calls?.DC || ident?.capabilities?.call_history?.status === "supported" ? "text-emerald-300 font-semibold" : "text-amber-400/80 font-medium"}>
                     {ident?.storage_stats?.calls?.DC
                       ? `${ident.storage_stats.calls.DC.used} / ${ident.storage_stats.calls.DC.total} used`
-                      : "Supported / Available"}
+                      : ident?.capabilities?.call_history?.status === "supported"
+                        ? "Supported (0 records)"
+                        : "Not Exposed by Modem"}
                   </span>
                 </div>
               </div>
               <span className="text-[10px] text-slate-500 block pt-1">
-                Source: Handset NVRAM log memory (not CDRs)
+                Source: Handset NVRAM log memory / SIM LND
               </span>
             </div>
 
@@ -1276,29 +1307,33 @@ export function DeviceConnectionPage({ onNavigateResults }: Props) {
                   <Smartphone className="h-4 w-4" /> Phonebook Storage
                 </span>
                 <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                  AT+CPBS
+                  AT+CPBS / SIM EF_ADN
                 </span>
               </div>
               <div className="space-y-1 text-xs font-mono">
                 <div className="flex justify-between py-0.5 border-b border-slate-800/50">
                   <span className="text-slate-400">SIM Storage (SM):</span>
-                  <span className="text-sky-300 font-semibold">
+                  <span className={ident?.storage_stats?.contacts?.SM || ident?.capabilities?.contacts?.status === "supported" ? "text-sky-300 font-semibold" : "text-amber-400/80 font-medium"}>
                     {ident?.storage_stats?.contacts?.SM
                       ? `${ident.storage_stats.contacts.SM.used} / ${ident.storage_stats.contacts.SM.total} used`
-                      : "Available on SIM"}
+                      : ident?.capabilities?.contacts?.status === "supported"
+                        ? "Supported (0 records)"
+                        : "Not Exposed by Modem"}
                   </span>
                 </div>
                 <div className="flex justify-between py-0.5">
                   <span className="text-slate-400">Handset Storage (ME):</span>
-                  <span className="text-sky-300 font-semibold">
+                  <span className={ident?.storage_stats?.contacts?.ME || ident?.capabilities?.contacts?.status === "supported" ? "text-sky-300 font-semibold" : "text-amber-400/80 font-medium"}>
                     {ident?.storage_stats?.contacts?.ME
                       ? `${ident.storage_stats.contacts.ME.used} / ${ident.storage_stats.contacts.ME.total} used`
-                      : "Available on Phone"}
+                      : ident?.capabilities?.contacts?.status === "supported"
+                        ? "Supported (0 records)"
+                        : "Not Exposed by Modem"}
                   </span>
                 </div>
               </div>
               <span className="text-[10px] text-slate-500 block pt-1">
-                Protocol: AT+CPBR indexed sequential parsing
+                Protocol: AT+CPBR / 3GPP TS 51.011 EF_ADN
               </span>
             </div>
 
@@ -1309,29 +1344,33 @@ export function DeviceConnectionPage({ onNavigateResults }: Props) {
                   <MessageSquare className="h-4 w-4" /> SMS Message Store
                 </span>
                 <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                  AT+CPMS
+                  AT+CPMS / SIM EF_SMS
                 </span>
               </div>
               <div className="space-y-1 text-xs font-mono">
                 <div className="flex justify-between py-0.5 border-b border-slate-800/50">
                   <span className="text-slate-400">SIM Storage (SM):</span>
-                  <span className="text-indigo-300 font-semibold">
+                  <span className={ident?.storage_stats?.sms?.SM || ident?.capabilities?.sms?.status === "supported" ? "text-indigo-300 font-semibold" : "text-amber-400/80 font-medium"}>
                     {ident?.storage_stats?.sms?.SM
                       ? `${ident.storage_stats.sms.SM.used} / ${ident.storage_stats.sms.SM.total} used`
-                      : "Available on SIM"}
+                      : ident?.capabilities?.sms?.status === "supported"
+                        ? "Supported (0 records)"
+                        : "Not Exposed by Modem"}
                   </span>
                 </div>
                 <div className="flex justify-between py-0.5">
                   <span className="text-slate-400">Handset Storage (ME):</span>
-                  <span className="text-indigo-300 font-semibold">
+                  <span className={ident?.storage_stats?.sms?.ME || ident?.capabilities?.sms?.status === "supported" ? "text-indigo-300 font-semibold" : "text-amber-400/80 font-medium"}>
                     {ident?.storage_stats?.sms?.ME
                       ? `${ident.storage_stats.sms.ME.used} / ${ident.storage_stats.sms.ME.total} used`
-                      : "Available on Phone"}
+                      : ident?.capabilities?.sms?.status === "supported"
+                        ? "Supported (0 records)"
+                        : "Not Exposed by Modem"}
                   </span>
                 </div>
               </div>
               <span className="text-[10px] text-purple-300/80 block pt-1 font-sans">
-                🛡️ PDU Mode (GSM 03.40) + Deleted Carving Active
+                🛡️ PDU Mode (GSM 03.40) / Text Mode (GSM 07.05)
               </span>
             </div>
           </div>
@@ -1371,8 +1410,8 @@ export function DeviceConnectionPage({ onNavigateResults }: Props) {
                   key={item.key}
                   onClick={() => toggleCategory(item.key)}
                   className={`flex items-start gap-2 rounded-lg border p-2.5 cursor-pointer transition ${selectedCategories[item.key]
-                      ? "border-cyan-600/70 bg-cyan-950/40 text-cyan-200"
-                      : "border-slate-800 bg-slate-950/50 text-slate-400 hover:border-slate-700"
+                    ? "border-cyan-600/70 bg-cyan-950/40 text-cyan-200"
+                    : "border-slate-800 bg-slate-950/50 text-slate-400 hover:border-slate-700"
                     }`}
                 >
                   <input

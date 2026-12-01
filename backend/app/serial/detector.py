@@ -202,14 +202,14 @@ def detect_driver_problem_devices() -> list[DriverProblemDevice]:
                                                     guide = (
                                                         f"{vendor} handset has Code 10 because 'Communications Port' (serial.sys) was selected instead of 'USB Serial Device' (usbser.sys). "
                                                         "Fix in Device Manager: Expand Ports (COM & LPT) -> right-click Communications Port (COM3) -> Update driver -> "
-                                                        "Browse my computer -> Let me pick from a list -> Manufacturer: Microsoft -> Model: USB Serial Device."
+                                                        "Browse my computer -> Let me pick from a list -> UNCHECK 'Show compatible hardware' -> Manufacturer: Microsoft -> Model: USB Serial Device."
                                                     )
                                                 else:
                                                     prob_desc = f"Device driver missing or failed install (Code {prob_code})."
                                                     guide = (
                                                         f"{vendor} feature phone is in COM/Modem mode, but Windows has not bound the standard USB Serial driver (Code {prob_code}). "
                                                         "To enable COM port communication: Open Device Manager -> Right click device -> Update Driver -> Browse my computer -> Let me pick from a list -> "
-                                                        "Ports (COM & LPT) -> Manufacturer: Microsoft (or Standard port types) -> Model: USB Serial Device (usbser.sys)."
+                                                        "Ports (COM & LPT) -> UNCHECK 'Show compatible hardware' -> Manufacturer: Microsoft (scroll down to M) -> Model: USB Serial Device (usbser.sys)."
                                                     )
                                                 problems.append(
                                                     DriverProblemDevice(

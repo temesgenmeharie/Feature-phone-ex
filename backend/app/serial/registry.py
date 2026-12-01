@@ -161,6 +161,22 @@ COMMAND_REGISTRY: dict[str, CommandSpec] = {
         device_compatibility="GSM 07.05",
         safety=SafetyClassification.CONFIG_NON_DESTRUCTIVE,
     ),
+    "AT+CFUN": CommandSpec(
+        command="AT+CFUN",
+        description="Set phone functionality level",
+        purpose="Wake modem from low-power / flight mode to full functionality (AT+CFUN=1)",
+        expected_response="OK",
+        device_compatibility="GSM 07.07",
+        safety=SafetyClassification.CONFIG_NON_DESTRUCTIVE,
+    ),
+    "AT+EGMR": CommandSpec(
+        command="AT+EGMR",
+        description="MediaTek Extended Global Modem Request",
+        purpose="Read IMEI or device parameters on MediaTek chipsets (read-only mode 0)",
+        expected_response="+EGMR: ... + OK",
+        device_compatibility="MediaTek Feature Phones (MT6261, MT65xx, etc.)",
+        safety=SafetyClassification.READ_ONLY,
+    ),
     "AT+CMGL": CommandSpec(
         command="AT+CMGL",
         description="List SMS messages",
@@ -169,22 +185,149 @@ COMMAND_REGISTRY: dict[str, CommandSpec] = {
         device_compatibility="GSM 07.05",
         safety=SafetyClassification.READ_ONLY,
     ),
+    "AT+CMGR": CommandSpec(
+        command="AT+CMGR",
+        description="Read SMS message by index",
+        purpose="Sequentially extract individual stored SMS messages",
+        expected_response="+CMGR: ... + OK",
+        device_compatibility="GSM 07.05",
+        safety=SafetyClassification.READ_ONLY,
+    ),
+    "AT+CRSM": CommandSpec(
+        command="AT+CRSM",
+        description="Restricted SIM access (GSM 11.11 / 3GPP TS 51.011)",
+        purpose="Direct binary/record reading of SIM Elementary Files (EF_ADN, EF_SMS, EF_LND)",
+        expected_response="+CRSM: sw1,sw2,response + OK",
+        device_compatibility="3GPP TS 27.007 / GSM 11.11",
+        safety=SafetyClassification.READ_ONLY,
+    ),
+    "AT+CPBF": CommandSpec(
+        command="AT+CPBF",
+        description="Find phonebook entries by text string",
+        purpose="Search contact entries when range reading is constrained",
+        expected_response="+CPBF: index,number,type,text + OK",
+        device_compatibility="GSM 07.07",
+        safety=SafetyClassification.READ_ONLY,
+    ),
+    "AT+CSMS": CommandSpec(
+        command="AT+CSMS",
+        description="Select Message Service",
+        purpose="Query SMS service capabilities and message types",
+        expected_response="+CSMS: ... + OK",
+        device_compatibility="GSM 07.05",
+        safety=SafetyClassification.CONFIG_NON_DESTRUCTIVE,
+    ),
+    "AT+CSCA": CommandSpec(
+        command="AT+CSCA",
+        description="Service Centre Address",
+        purpose="Query SMS center number / provider SMS gateway",
+        expected_response="+CSCA: number,type + OK",
+        device_compatibility="GSM 07.05",
+        safety=SafetyClassification.READ_ONLY,
+    ),
+    "AT+CLCC": CommandSpec(
+        command="AT+CLCC",
+        description="List current calls",
+        purpose="Inspect active and held calls without state modification",
+        expected_response="+CLCC: ... + OK",
+        device_compatibility="GSM 07.07",
+        safety=SafetyClassification.READ_ONLY,
+    ),
+    "AT+CIND": CommandSpec(
+        command="AT+CIND",
+        description="Indicator control and status",
+        purpose="Query handset hardware and signal indicators",
+        expected_response="+CIND: ... + OK",
+        device_compatibility="GSM 07.07",
+        safety=SafetyClassification.READ_ONLY,
+    ),
+    "AT+CSQ": CommandSpec(
+        command="AT+CSQ",
+        description="Signal quality query",
+        purpose="Measure RSSI and channel bit error rate",
+        expected_response="+CSQ: rssi,ber + OK",
+        device_compatibility="GSM 07.07",
+        safety=SafetyClassification.READ_ONLY,
+    ),
+    "AT+COPS": CommandSpec(
+        command="AT+COPS",
+        description="Operator selection query",
+        purpose="Acquire registered mobile network operator name and PLMN",
+        expected_response="+COPS: mode,format,oper + OK",
+        device_compatibility="GSM 07.07",
+        safety=SafetyClassification.READ_ONLY,
+    ),
+    "AT+CREG": CommandSpec(
+        command="AT+CREG",
+        description="Network registration status",
+        purpose="Acquire cellular network registration and LAC/cell ID",
+        expected_response="+CREG: n,stat[,lac,ci] + OK",
+        device_compatibility="GSM 07.07",
+        safety=SafetyClassification.READ_ONLY,
+    ),
+    "AT+CGREG": CommandSpec(
+        command="AT+CGREG",
+        description="GPRS network registration status",
+        purpose="Acquire packet data network registration",
+        expected_response="+CGREG: n,stat + OK",
+        device_compatibility="GSM 07.07",
+        safety=SafetyClassification.READ_ONLY,
+    ),
+    "AT+CCLK": CommandSpec(
+        command="AT+CCLK",
+        description="Clock / date-time query",
+        purpose="Acquire handset real-time clock timestamp for forensic timeline correlation",
+        expected_response="+CCLK: yy/mm/dd,hh:mm:ss+tz + OK",
+        device_compatibility="GSM 07.07",
+        safety=SafetyClassification.READ_ONLY,
+    ),
+    "AT+CBC": CommandSpec(
+        command="AT+CBC",
+        description="Battery charge query",
+        purpose="Check device battery level during forensic acquisition",
+        expected_response="+CBC: bcs,bcl + OK",
+        device_compatibility="GSM 07.07",
+        safety=SafetyClassification.READ_ONLY,
+    ),
+    "AT+ESUO": CommandSpec(
+        command="AT+ESUO",
+        description="MediaTek UART interface configuration/query",
+        purpose="Query UART and port multiplexing configuration on MediaTek chipsets",
+        expected_response="+ESUO: ... + OK",
+        device_compatibility="MediaTek Feature Phones",
+        safety=SafetyClassification.CONFIG_NON_DESTRUCTIVE,
+    ),
+    "AT+CMEE": CommandSpec(
+        command="AT+CMEE",
+        description="Report Mobile Equipment Error syntax",
+        purpose="Configure detailed +CME ERROR diagnostic reporting (0=disable, 1=numeric, 2=verbose)",
+        expected_response="OK",
+        device_compatibility="GSM 07.07 / 3GPP TS 27.007",
+        safety=SafetyClassification.CONFIG_NON_DESTRUCTIVE,
+    ),
 }
 
 # Explicit blocklist of destructive / write-modifying AT command prefixes
 BLOCKED_COMMAND_PREFIXES: tuple[str, ...] = (
-    "AT+CMGD",   # Delete SMS
-    "AT+CMGW",   # Write SMS to memory
-    "AT+CMGS",   # Send SMS
-    "AT+CPBW",   # Write/delete phonebook entry
-    "AT+CLCK",   # Facility lock modification
-    "AT+CPWD",   # Change password
-    "AT+CFUN",   # Reset / power state change
-    "AT&F",      # Factory reset
-    "ATZ",       # Soft reset
-    "ATD",       # Dial call
-    "ATA",       # Answer call
-    "ATH",       # Hang up
+    "AT+EGMR=1",   # Block MediaTek parameter write/IMEI modification
+    "AT+CRSM=214", # Block SIM UPDATE RECORD (write to SIM EF)
+    "AT+CRSM=220", # Block SIM UPDATE BINARY (write to SIM EF)
+    "AT+CRSM=216", # Block SIM REHABILITATE
+    "AT+CRSM=222", # Block SIM INVALIDATE
+    "AT+CCLK=",    # Block setting handset clock (forensic evidence tampering)
+    "AT+CMGD",     # Delete SMS
+    "AT+CMGW",     # Write SMS to memory
+    "AT+CMGS",     # Send SMS
+    "AT+CPBW",     # Write/delete phonebook entry
+    "AT+CLCK",     # Facility lock modification
+    "AT+CPWD",     # Change password
+    "AT+CFUN=0",   # Minimum functionality / radio power-off
+    "AT+CFUN=1,1", # Power cycle / modem reset
+    "AT&F",        # Factory reset
+    "ATZ",         # Soft reset
+    "ATD",         # Dial call
+    "ATA",         # Answer call
+    "ATH",         # Hang up
 )
 
 

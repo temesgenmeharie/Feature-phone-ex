@@ -40,6 +40,14 @@ class PySerialTransport(SerialTransport):
             self._serial.reset_input_buffer()
             self._serial.reset_output_buffer()
         except serial.SerialException as exc:
+            msg = str(exc)
+            if "FileNotFoundError" in msg or "cannot find the file specified" in msg:
+                raise SerialTransportError(
+                    f"Failed to open port {self.port_name}: The port file was not found by Windows. "
+                    f"This occurs when {self.port_name} is bound to the wrong driver ('Communications Port' / serial.sys has Code 10 because it cannot start over USB). "
+                    "Fix: In Device Manager -> right-click Communications Port (COM3) -> Update driver -> Browse my computer -> "
+                    "Let me pick from a list -> Uncheck 'Show compatible hardware' -> Manufacturer: Microsoft -> Model: USB Serial Device."
+                ) from exc
             raise SerialTransportError(f"Failed to open serial port {self.port_name}: {exc}") from exc
 
     def close(self) -> None:

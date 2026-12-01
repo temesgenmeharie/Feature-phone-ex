@@ -1,0 +1,26 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=Ports
+ClassGuid={4D36E978-E325-11CE-BFC1-08002BE10318}
+Provider=%MfgName%
+DriverVer=01/01/2026,1.0.0.0
+
+[Manufacturer]
+%MfgName%=DeviceList,NTamd64
+
+[DeviceList.NTamd64]
+%MTK_VCOM%=DriverInstall, USB\VID_0E8D&PID_0003
+%SPRD_COM%=DriverInstall, USB\VID_1782&PID_4D00
+
+[DriverInstall.NTamd64]
+Include=usbser.inf
+Needs=UsbSerial_Install
+
+[DriverInstall.NTamd64.Services]
+Include=usbser.inf
+Needs=UsbSerial_Install.Services
+
+[Strings]
+MfgName="FeaturePhone Forensics"
+MTK_VCOM="MediaTek USB VCOM Port"
+SPRD_COM="Spreadtrum USB Serial Port"

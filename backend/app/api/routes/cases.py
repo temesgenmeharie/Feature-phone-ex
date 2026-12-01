@@ -99,6 +99,85 @@ def update_case(
     return CaseOut.model_validate(case)
 
 
+@router.delete("/{case_id}", status_code=status.HTTP_200_OK)
+def delete_case(
+    case_id: int,
+    db: Session = Depends(get_db),
+    current_examiner: Examiner = Depends(get_current_examiner),
+) -> dict[str, str]:
+    """Delete a forensic examination case and all associated acquisitions, evidence, and records."""
+    import shutil
+    from pathlib import Path
+    from app.core.config import settings
+    from app.models.forensics import (
+        Acquisition,
+        ATCommandLog,
+        AuditLog,
+        CallRecord,
+        Contact,
+        Device,
+        EvidenceFile,
+        EvidenceHash,
+        ExtractionTask,
+        SmsMessage,
+    )
+
+    case = db.query(Case).filter(Case.id == case_id).first()
+    if not case:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case not found")
+
+    case_num = case.case_number
+
+    # Find all acquisition IDs for this case
+    acqs = db.query(Acquisition).filter(Acquisition.case_id == case_id).all()
+    acq_ids = [a.id for a in acqs]
+
+    if acq_ids:
+        # Delete evidence hashes and evidence files
+        files = db.query(EvidenceFile).filter(EvidenceFile.acquisition_id.in_(acq_ids)).all()
+        file_ids = [f.id for f in files]
+        if file_ids:
+            db.query(EvidenceHash).filter(EvidenceHash.evidence_file_id.in_(file_ids)).delete(synchronize_session=False)
+        db.query(EvidenceFile).filter(EvidenceFile.acquisition_id.in_(acq_ids)).delete(synchronize_session=False)
+
+        # Delete extracted records and tasks
+        db.query(Contact).filter(Contact.acquisition_id.in_(acq_ids)).delete(synchronize_session=False)
+        db.query(SmsMessage).filter(SmsMessage.acquisition_id.in_(acq_ids)).delete(synchronize_session=False)
+        db.query(CallRecord).filter(CallRecord.acquisition_id.in_(acq_ids)).delete(synchronize_session=False)
+        db.query(ExtractionTask).filter(ExtractionTask.acquisition_id.in_(acq_ids)).delete(synchronize_session=False)
+        db.query(ATCommandLog).filter(ATCommandLog.acquisition_id.in_(acq_ids)).delete(synchronize_session=False)
+
+        # Unlink audit logs for acquisitions
+        db.query(AuditLog).filter(AuditLog.acquisition_id.in_(acq_ids)).update({"acquisition_id": None}, synchronize_session=False)
+
+        # Delete acquisitions
+        db.query(Acquisition).filter(Acquisition.case_id == case_id).delete(synchronize_session=False)
+
+    # Delete devices linked to case
+    db.query(Device).filter(Device.case_id == case_id).delete(synchronize_session=False)
+
+    # Unlink audit logs for case
+    db.query(AuditLog).filter(AuditLog.case_id == case_id).update({"case_id": None}, synchronize_session=False)
+
+    # Delete case record
+    db.delete(case)
+    db.commit()
+
+    # Clean up evidence files on disk for this case if present
+    case_dir = Path(settings.evidence_dir) / f"case_{case_id}"
+    if case_dir.exists():
+        shutil.rmtree(str(case_dir), ignore_errors=True)
+
+    record_audit_event(
+        db,
+        "CASE_DELETED",
+        examiner_id=current_examiner.id,
+        details={"case_id": case_id, "case_number": case_num},
+    )
+
+    return {"message": f"Case {case_num} and all associated forensic evidence deleted successfully"}
+
+
 @router.post("/purge-all", status_code=status.HTTP_200_OK)
 def purge_all_records(
     db: Session = Depends(get_db),

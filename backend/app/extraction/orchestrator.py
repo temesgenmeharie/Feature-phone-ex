@@ -77,6 +77,11 @@ class ExtractionOrchestrator:
                 "and ensure its USB mode is set to 'COM Port / Modem / PC Suite'."
             )
 
+        # Prepare modem: disable echo, set CME error reporting, and set MediaTek owner to ATCI
+        engine.send_command("ATE0", timeout_s=1.0)
+        engine.send_command("AT+CMEE=1", timeout_s=1.0)
+        engine.send_command("AT+ESUO=4", timeout_s=1.0)
+
         acquisition = Acquisition(
             acquisition_uid=acq_uid,
             case_id=case_id,

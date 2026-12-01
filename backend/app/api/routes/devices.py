@@ -143,6 +143,9 @@ class UDiskExtractRequest(BaseModel):
     ]
 
 
+
+
+
 _last_capabilities: dict[str, Any] = {}
 _orchestrator = ExtractionOrchestrator()
 
@@ -228,6 +231,9 @@ def extract_from_udisk(
         "evidence_dir": acquisition.evidence_dir,
         "categories_extracted": [c.value for c in payload.categories],
     }
+
+
+
 
 
 @router.get("/ports", response_model=list[PortOut])

@@ -35,6 +35,11 @@ from app.preservation.vault import register_evidence_file
 _PHONE_REGEX = re.compile(r"^\+?[0-9]{3,20}$")
 _HEX_RUN_REGEX = re.compile(r"\b([0-9A-Fa-f]{32,320})\b")
 
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".gif", ".bmp", ".dng"}
+VIDEO_EXTS = {".mp4", ".3gp", ".mkv", ".avi", ".mov", ".webm", ".m4v", ".flv", ".ts"}
+AUDIO_EXTS = {".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".flac", ".wma", ".amr"}
+DOC_EXTS = {".pdf", ".doc", ".docx", ".txt", ".xls", ".xlsx", ".ppt", ".pptx", ".csv", ".rtf", ".odt", ".ini"}
+
 
 def parse_vcard_content(content: str, source_file: str) -> list[dict[str, Any]]:
     """Parse vCard 2.1 / 3.0 content into structured contact records."""
@@ -272,8 +277,18 @@ class UDiskForensicExtractor:
 
         # 2. Walk directory tree and collect forensic artifacts
         found_files: list[Path] = []
+        media_catalog = {
+            "photos": [],
+            "videos": [],
+            "audio": [],
+            "documents": [],
+            "system_files": [],
+        }
         try:
             for root, dirs, files in os.walk(self.drive_path):
+                # Skip system recycle/volume info
+                if any(ign in root.lower() for ign in ["$recycle.bin", "system volume information"]):
+                    continue
                 for f in files:
                     p = Path(root) / f
                     found_files.append(p)
@@ -281,7 +296,8 @@ class UDiskForensicExtractor:
         except Exception as e:
             limitations.append(f"Directory traversal error: {e}")
 
-        # 3. Parse and preserve each relevant file
+        # 3. Parse, categorize, and preserve each relevant file
+        import hashlib
         for file_path in found_files:
             fname = file_path.name.lower()
             ext = file_path.suffix.lower()
@@ -294,13 +310,27 @@ class UDiskForensicExtractor:
             except Exception:
                 pass
 
-            # Read file bytes for parsing & carving
+            # Read file bytes for parsing, carving & hashing
             try:
                 raw_bytes = file_path.read_bytes()
             except Exception:
                 continue
 
-            raw_artifacts[f"file_{file_path.name}"] = f"Size: {len(raw_bytes)} bytes; Path: {file_path}"
+            file_hash = hashlib.sha256(raw_bytes).hexdigest()
+            raw_artifacts[f"file_{file_path.name}"] = f"Size: {len(raw_bytes)} bytes; SHA256: {file_hash}; Path: {file_path}"
+            rel_str = str(file_path.relative_to(self.drive_path))
+
+            # Categorize media, audio, documents, and system artifacts
+            if ext in IMAGE_EXTS or any(k in rel_str.lower() for k in ("photo", "dcim", "picture", "image")):
+                media_catalog["photos"].append({"path": rel_str, "size": len(raw_bytes), "sha256": file_hash})
+            elif ext in VIDEO_EXTS or any(k in rel_str.lower() for k in ("video", "movie", "3gp")):
+                media_catalog["videos"].append({"path": rel_str, "size": len(raw_bytes), "sha256": file_hash})
+            elif ext in AUDIO_EXTS or any(k in rel_str.lower() for k in ("audio", "music", "ring", "alarm", "record")):
+                media_catalog["audio"].append({"path": rel_str, "size": len(raw_bytes), "sha256": file_hash})
+            elif "system" in rel_str.lower() or ext in (".cfg", ".sys"):
+                media_catalog["system_files"].append({"path": rel_str, "size": len(raw_bytes), "sha256": file_hash})
+            elif ext in DOC_EXTS or any(k in rel_str.lower() for k in ("document", "ebook", "doc", "text")):
+                media_catalog["documents"].append({"path": rel_str, "size": len(raw_bytes), "sha256": file_hash})
 
             # Contacts: .vcf or phonebook.dat
             if ext == ".vcf":
@@ -368,6 +398,27 @@ class UDiskForensicExtractor:
             device_info["manufacturer"] = "Feature Phone USB Mass Storage"
             device_info["model"] = f"Removable Volume ({self.drive_path})"
 
+        contacts_lims = list(limitations)
+        if not contacts_records:
+            contacts_lims.append(
+                "No vCard (.vcf) or phonebook files found on U-Disk partition; feature phones typically store contacts in internal memory (use COM Port / AT mode)."
+            )
+
+        sms_lims = list(limitations)
+        if not sms_records:
+            sms_lims.append(
+                "No vMessage (.vmg) or carvable SMS PDU records found on U-Disk partition; feature phones typically store SMS in internal memory (use COM Port / AT mode)."
+            )
+
+        call_lims = list(limitations)
+        if not call_records:
+            call_lims.append(
+                "No calllog binary/CSV files found on U-Disk partition; feature phones typically store call logs in internal memory (use COM Port / AT mode)."
+            )
+
+        device_info["media_catalog"] = media_catalog
+        device_info["media_summary"] = {k: len(v) for k, v in media_catalog.items()}
+
         outcomes = {
             ExtractionCategory.DEVICE_INFO.value: ExtractionOutcome(
                 category=ExtractionCategory.DEVICE_INFO,
@@ -381,21 +432,21 @@ class UDiskForensicExtractor:
                 status=ExtractionStatus.SUCCESS if contacts_records else ExtractionStatus.PARTIAL,
                 records=contacts_records,
                 raw_artifacts=raw_artifacts,
-                limitations=limitations if not contacts_records else [],
+                limitations=contacts_lims,
             ),
             ExtractionCategory.SMS.value: ExtractionOutcome(
                 category=ExtractionCategory.SMS,
                 status=ExtractionStatus.SUCCESS if sms_records else ExtractionStatus.PARTIAL,
                 records=sms_records,
                 raw_artifacts=raw_artifacts,
-                limitations=limitations if not sms_records else [],
+                limitations=sms_lims,
             ),
             ExtractionCategory.CALL_HISTORY.value: ExtractionOutcome(
                 category=ExtractionCategory.CALL_HISTORY,
                 status=ExtractionStatus.SUCCESS if call_records else ExtractionStatus.PARTIAL,
                 records=call_records,
                 raw_artifacts=raw_artifacts,
-                limitations=limitations if not call_records else [],
+                limitations=call_lims,
             ),
         }
 
